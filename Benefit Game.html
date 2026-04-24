@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TMH - Emoji Game Aleatorio</title>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.5.1/dist/confetti.browser.min.js"></script>
+    <style>
+        :root {
+            --primary: #001a4d;
+            --bg-dificil: #ffebee; --text-dificil: #c62828;
+            --bg-normal: #fff3e0; --text-normal: #ef6c00;
+            --bg-facil: #e8f5e9; --text-facil: #2e7d32;
+        }
+        body { 
+            font-family: 'Segoe UI', system-ui, sans-serif; 
+            display: flex; justify-content: center; align-items: center; 
+            min-height: 100vh; margin: 0; background: #f0f2f5; overflow: hidden;
+        }
+        .card { 
+            background: white; padding: 2.5rem; border-radius: 24px; 
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1); 
+            width: 90%; max-width: 550px; text-align: center;
+            display: none; animation: fadeIn 0.3s ease-out;
+        }
+        .card.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: scale(0.98); } to { opacity: 1; transform: scale(1); } }
+
+        .logo-box { margin-bottom: 2rem; padding-bottom: 1rem; border-bottom: 1px solid #f0f0f0; }
+        .logo-text { font-size: 4.5rem; font-weight: 900; color: var(--primary); letter-spacing: -2px; margin: 0; line-height: 1; }
+
+        .cover-emoji-box { display: flex; gap: 20px; justify-content: center; font-size: 5rem; margin-bottom: 1.5rem; }
+        .emoji-char { display: inline-block; animation: waveEmoji 1.6s ease-in-out infinite; line-height: 1; }
+        @keyframes waveEmoji { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-15px); } }
+
+        .emoji-container { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; align-items: center; font-size: 5rem; margin: 1.5rem 0; min-height: 140px; }
+        .badge { display: inline-block; padding: 6px 16px; border-radius: 20px; font-weight: 800; font-size: 0.8rem; margin-bottom: 1rem; text-transform: uppercase; }
+        .answer-text { font-size: 2.2rem; font-weight: 800; color: var(--primary); min-height: 140px; display: none; align-items: center; justify-content: center; line-height: 1.2; }
+        
+        .btn { width: 100%; padding: 16px; border: none; border-radius: 14px; font-size: 1.1rem; font-weight: bold; cursor: pointer; transition: 0.2s; margin-top: 10px; }
+        .btn-main { background: var(--primary); color: white; }
+        .btn-main:hover { background: #002b80; transform: translateY(-2px); }
+        .btn-shuffle { background: #6c5ce7; color: white; margin-bottom: 10px; }
+        .btn-back { background: #f1f3f5; color: #495057; font-size: 0.9rem; padding: 12px; }
+        .progress-bar { font-size: 0.85rem; color: #adb5bd; margin-bottom: 1rem; font-weight: 600; }
+    </style>
+</head>
+<body>
+
+<div id="screen-start" class="card active">
+    <div class="logo-box"><h1 class="logo-text">TMH</h1></div>
+    <div class="cover-emoji-box">
+        <span class="emoji-char" style="animation-delay: 0.1s;">🎲</span>
+        <span class="emoji-char" style="animation-delay: 0.2s;">✨</span>
+        <span class="emoji-char" style="animation-delay: 0.3s;">🚀</span>
+    </div>
+    <h2 style="color: #333; margin-bottom: 0.5rem;">Emoji Game</h2>
+    <p style="color: #666; margin-bottom: 2rem;">Adivina los beneficios (Orden Aleatorio)</p>
+    <button class="btn btn-shuffle" onclick="shuffleAndStart()">🔀 Mezclar y Jugar</button>
+    <button class="btn btn-main" onclick="showScreen('screen-game')">Jugar Orden Normal</button>
+</div>
+
+<div id="screen-game" class="card">
+    <div id="game-progress" class="progress-bar"></div>
+    <div id="difficulty-badge" class="badge"></div>
+    <div id="emoji-container" class="emoji-container"></div>
+    <div id="answer-display" class="answer-text"></div>
+    
+    <div style="margin-top: 1rem;">
+        <button id="btn-hint" class="btn btn-main">Siguiente Pista</button>
+        <button id="btn-reveal" class="btn btn-main" style="display:none">Revelar Respuesta</button>
+        <button id="btn-next" class="btn btn-main" style="display:none">Siguiente ➡️</button>
+        <button class="btn btn-back" onclick="location.reload()">🏠 Menú Principal</button>
+    </div>
+</div>
+
+<script>
+    let beneficiosOriginales = [
+        {nombre: "Jornada semanal (37,5h)", f: "🗓️⬇️⏰🎉", n: "⏰➖📆💼", d: "3️⃣7️⃣➗5️⃣🧩⚖️"},
+        {nombre: "Vacaciones extra (27 días)", f: "🏖️☀️🧳📆", n: "🗓️2️⃣7️⃣😎🌴", d: "🔌🚫📱🧘‍♀️📆"},
+        {nombre: "Festivos 24 y 31 diciembre", f: "🎄📅2️⃣4️⃣🎉📅3️⃣1️⃣", n: "🎅🗓️🥂", d: "🧑‍🎄➕🎆🛑💼"},
+        {nombre: "Horario flexible", f: "⏰🔁🧘‍♂️", n: "🕘↔️🕛💻", d: "🎯💼⏳🤝"},
+        {nombre: "Teletrabajo", f: "🏠💻📶", n: "🛋️🖥️☕", d: "🚫🏢➡️🏠"},
+        {nombre: "Trabajo a distancia UE", f: "🌍✈️💻🇪🇺", n: "🧳📍➡️💻", d: "🇪🇺🗺️⏳2️⃣📆💻"},
+        {nombre: "Seguro médico (CIGNA)", f: "🏥🩺🛡️", n: "❤️➕🧾🛡️", d: "🛡️🧑‍⚕️📄🔒"},
+        {nombre: "50% reembolso terapias", f: "🧠🧘‍♂️5️⃣0️⃣%", n: "💶↩️🧠🛋️", d: "🧾➗2️⃣🧠✨"},
+        {nombre: "100% en 2 primeras bajas", f: "🤒🛏️💶100%", n: "🩺📄2️⃣➡️💰", d: "2️⃣🧾🟰💶🔝"},
+        {nombre: "Retribución flexible", f: "💳🍽️🚇👶", n: "💶🔄🎟️🧾", d: "🧩💼💰📦"},
+        {nombre: "Miles de descuentos", f: "🛍️💸⬇️%", n: "🏷️🎟️🛒", d: "💳✨📉🧾"},
+        {nombre: "Café, té y agua infinitos", f: "☕🍵💧♾️", n: "🥤🔁🔁🔁", d: "♾️☕😌💻"},
+        {nombre: "BookCrossing", f: "📚🔁🤝", n: "📖➡️📖➡️📖", d: "📚🌍🔄🕵️‍♂️"},
+        {nombre: "Lote de Navidad", f: "🎁🎄🧺", n: "🥂🍫🎅", d: "📦✨⏳🎄"},
+        {nombre: "Eventos (Kick off / Meet)", f: "🎉👥🥂", n: "📅🤝🎊", d: "🚀🧠👥📍"},
+        {nombre: "Sant Jordi (libro)", f: "🌹📖", n: "📅2️⃣3️⃣🌹📚", d: "🐉⚔️🌹📖"},
+        {nombre: "Canastilla de bebé", f: "👶🎁🍼", n: "🤰➡️🎁👶", d: "👶🧺✨🏠"},
+        {nombre: "Referral Program", f: "👥➡️💼🎁", n: "🗣️🤝👤➡️🏢", d: "🧲👩‍💻➕👨‍💻💰"},
+        {nombre: "Merchandising", f: "👕🎁👜", n: "🧢📦✨", d: "🏷️👕🚀"},
+        {nombre: "Transparencia (CEO)", f: "👨‍💼📢📊", n: "🗓️📈🗣️", d: "🔍🏢📊🤝"},
+        {nombre: "Formaciones on demand", f: "🎓💻▶️", n: "📚⏰🔁", d: "🧠📈📲♾️"},
+        {nombre: "Compensación Teletrabajo", f: "🏠💻💶⬆️32%", n: "⚖️📜➕32💰", d: "📑🏠💻📈➕32%"}
+    ];
+
+    let juegoActual = [...beneficiosOriginales];
+    let currentIdx = 0;
+    let state = 'd';
+
+    function shuffleArray(array) {
+        for (let i = array.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [array[i], array[j]] = [array[j], array[i]];
+        }
+    }
+
+    function shuffleAndStart() {
+        shuffleArray(juegoActual);
+        showScreen('screen-game');
+    }
+
+    function setAnimatedEmojis(emojiString) {
+        const container = document.getElementById('emoji-container');
+        container.innerHTML = '';
+        const segmenter = new Intl.Segmenter('en', { granularity: 'grapheme' });
+        const segments = segmenter.segment(emojiString);
+        let i = 0;
+        for (const { segment } of segments) {
+            const span = document.createElement('span');
+            span.className = 'emoji-char';
+            span.innerText = segment;
+            span.style.animationDelay = (i * 0.1) + 's';
+            container.appendChild(span);
+            i++;
+        }
+    }
+
+    function showScreen(screenId) {
+        document.querySelectorAll('.card').forEach(c => c.classList.remove('active'));
+        document.getElementById(screenId).classList.add('active');
+        if(screenId === 'screen-game') { currentIdx = 0; state = 'd'; updateUI(); }
+    }
+
+    function updateUI() {
+        const b = juegoActual[currentIdx];
+        const badge = document.getElementById('difficulty-badge');
+        const container = document.getElementById('emoji-container');
+        const answer = document.getElementById('answer-display');
+        
+        document.getElementById('game-progress').innerText = `Beneficio ${currentIdx + 1} de ${juegoActual.length}`;
+
+        if (state === 'res') {
+            container.style.display = 'none'; answer.style.display = 'flex';
+            answer.innerText = b.nombre;
+            badge.innerText = "¡ADIVINADO! ✅";
+            badge.style.background = '#e3f2fd'; badge.style.color = '#1565c0';
+            document.getElementById('btn-hint').style.display = 'none';
+            document.getElementById('btn-reveal').style.display = 'none';
+            document.getElementById('btn-next').style.display = 'block';
+            confetti({ particleCount: 150, spread: 70, origin: { y: 0.6 } });
+        } else {
+            container.style.display = 'flex'; answer.style.display = 'none';
+            document.getElementById('btn-next').style.display = 'none';
+            if (state === 'd') {
+                badge.innerText = "DIFICULTAD: DIFÍCIL 🔴";
+                badge.style.background = 'var(--bg-dificil)'; badge.style.color = 'var(--text-dificil)';
+                setAnimatedEmojis(b.d);
+                document.getElementById('btn-hint').style.display = 'block';
+                document.getElementById('btn-reveal').style.display = 'none';
+            } else if (state === 'n') {
+                badge.innerText = "DIFICULTAD: NORMAL 🟠";
+                badge.style.background = 'var(--bg-normal)'; badge.style.color = 'var(--text-normal)';
+                setAnimatedEmojis(b.n);
+                document.getElementById('btn-hint').style.display = 'block';
+            } else if (state === 'f') {
+                badge.innerText = "DIFICULTAD: FÁCIL 🟢";
+                badge.style.background = 'var(--bg-facil)'; badge.style.color = 'var(--text-facil)';
+                setAnimatedEmojis(b.f);
+                document.getElementById('btn-hint').style.display = 'none';
+                document.getElementById('btn-reveal').style.display = 'block';
+            }
+        }
+    }
+
+    document.getElementById('btn-hint').onclick = () => {
+        state = (state === 'd') ? 'n' : 'f';
+        updateUI();
+    };
+    document.getElementById('btn-reveal').onclick = () => {
+        state = 'res';
+        updateUI();
+    };
+    document.getElementById('btn-next').onclick = () => {
+        if (currentIdx < juegoActual.length - 1) {
+            currentIdx++; state = 'd'; updateUI();
+        } else {
+            alert("¡Has completado todos los beneficios!");
+            location.reload();
+        }
+    };
+</script>
+</body>
+</html>
